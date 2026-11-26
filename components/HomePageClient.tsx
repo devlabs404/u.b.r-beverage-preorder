@@ -21,6 +21,8 @@ import {
 
 const SCROLL_STORAGE_KEY = 'ubr_home_scroll_y';
 const NAVIGATING_AWAY_KEY = 'ubr_navigating_away';
+const CATALOG_PAGE_KEY = 'ubr_catalog_page';
+const PRODUCTS_PER_PAGE = 80;
 
 export interface HomePageClientProps {
   initialCollapsed?: boolean;
@@ -50,6 +52,11 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
   // Products state
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [catalogReady, setCatalogReady] = useState(false);
+  const [pageSelection, setPageSelection] = useState<{ filters: string; page: number } | null>(null);
+  const [productTotal, setProductTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const catalogRef = React.useRef<HTMLDivElement>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(initialCollapsed);
   const hasRestoredScrollRef = React.useRef(false);
   const isNavigatingAwayRef = React.useRef(false);
@@ -142,8 +149,16 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
     setPersistedCat(getStoredCategory());
     setPersistedTypeId(getStoredTypeId());
     setPersistedSubMenuId(getStoredSubMenuId());
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(CATALOG_PAGE_KEY) ?? 'null');
+      if (typeof saved?.filters === 'string' && Number.isSafeInteger(saved.page) && saved.page > 0 && saved.page <= 10000) {
+        setPageSelection(saved);
+      }
+    } catch {}
+    setCatalogReady(true);
 
     const handleCategoryChange = (e?: Event) => {
+      setPageSelection(null);
       const customDetail = (e as CustomEvent)?.detail;
       if (customDetail) {
         setPersistedCat(customDetail.category || 'all');
@@ -198,9 +213,9 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
   useEffect(() => {
     if (urlCategoryParam || urlTypeIdParam || urlSubMenuIdParam) {
       setStoredCategory(urlCategoryParam || 'all', urlSubMenuIdParam, urlTypeIdParam || undefined);
-      if (urlCategoryParam) setPersistedCat(urlCategoryParam);
-      if (urlTypeIdParam) setPersistedTypeId(urlTypeIdParam);
-      if (urlSubMenuIdParam) setPersistedSubMenuId(urlSubMenuIdParam);
+      setPersistedCat(urlCategoryParam || 'all');
+      setPersistedTypeId(urlTypeIdParam || undefined);
+      setPersistedSubMenuId(urlSubMenuIdParam);
 
       if (typeof window !== 'undefined') {
         const params = new URLSearchParams(window.location.search);
@@ -216,6 +231,11 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
   const activeCategory = persistedCat || 'all';
   const activeTypeId = persistedTypeId;
   const activeSubMenuId = persistedSubMenuId;
+  const filters = JSON.stringify([activeCategory, activeTypeId, activeSubMenuId, urlSearch.trim()]);
+  const currentPage = pageSelection?.filters === filters ? pageSelection.page : 1;
+  if (catalogReady && pageSelection && pageSelection.filters !== filters) {
+    setPageSelection(null);
+  }
 
   const isAllActive =
     (!activeTypeId || activeTypeId === 'all') &&
@@ -392,12 +412,13 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
 
   // โหลดรายการสินค้าตาม Category, Search, TypeId และ SubMenuId
   const fetchProducts = useCallback(
-    async (cat: string, search: string, tId?: string, sId?: number) => {
+    async (filters: string, page: number, cat: string, search: string, tId?: string, sId?: number) => {
       const requestId = ++currentRequestIdRef.current;
       setLoadingProducts(true);
       try {
         const params = new URLSearchParams();
-        params.set('limit', '80');
+        params.set('limit', String(PRODUCTS_PER_PAGE));
+        params.set('page', String(page));
 
         if (sId && sId > 0) {
           params.set('subMenuId', String(sId));
@@ -418,6 +439,13 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
         if (requestId !== currentRequestIdRef.current) return;
 
         if (data.success && Array.isArray(data.products)) {
+          const lastPage = Math.min(data.totalPages, 10000);
+          if (page > Math.max(lastPage, 1)) {
+            setPageSelection({ filters, page: Math.max(lastPage, 1) });
+            return;
+          }
+          setTotalPages(lastPage);
+          setProductTotal(data.total);
           const mapped: Product[] = data.products.map((p: any) => {
             const price = Number(p.Active_Price ?? p.Sale_Price1 ?? 0);
             const dep =
@@ -457,10 +485,15 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
           });
 
           setProducts(mapped);
+        } else {
+          throw new Error('Product request failed');
         }
       } catch (e) {
         if (requestId === currentRequestIdRef.current) {
           console.error('Failed to load products', e);
+          setProducts([]);
+          setTotalPages(0);
+          setProductTotal(0);
         }
       } finally {
         if (requestId === currentRequestIdRef.current) {
@@ -468,13 +501,26 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
         }
       }
     },
-    []
+    [setLoadingProducts, setPageSelection, setTotalPages, setProductTotal, setProducts]
   );
 
   // 3. เรียก fetchProducts เมื่อ activeCategory, search, activeTypeId หรือ activeSubMenuId เปลี่ยน
   useEffect(() => {
-    fetchProducts(activeCategory, urlSearch, activeTypeId, activeSubMenuId);
-  }, [activeCategory, urlSearch, activeTypeId, activeSubMenuId, fetchProducts]);
+    if (!catalogReady || authLoading || !customer) return;
+
+    try {
+      sessionStorage.setItem(CATALOG_PAGE_KEY, JSON.stringify({ filters, page: currentPage }));
+    } catch {}
+    fetchProducts(filters, currentPage, activeCategory, urlSearch, activeTypeId, activeSubMenuId);
+    return () => { currentRequestIdRef.current += 1; };
+  }, [catalogReady, authLoading, customer, filters, currentPage, activeCategory, urlSearch, activeTypeId, activeSubMenuId, fetchProducts]);
+
+  const handlePageChange = (page: number) => {
+    if (loadingProducts || page === currentPage || page < 1 || page > totalPages) return;
+    catalogRef.current?.focus({ preventScroll: true });
+    catalogRef.current?.scrollIntoView({ block: 'start' });
+    setPageSelection({ filters, page });
+  };
 
   // Sidebar Selection: "สินค้าทั้งหมด"
   const handleSelectAll = () => {
@@ -568,6 +614,7 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
   };
 
   const handleSearchChange = (q: string) => {
+    setPageSelection(null);
     try {
       sessionStorage.setItem(SCROLL_STORAGE_KEY, '0');
     } catch {}
@@ -626,18 +673,21 @@ export function HomePageClient({ initialCollapsed = false }: HomePageClientProps
             )}
 
             {/* Product Catalog */}
-            <ProductCatalog
-              products={products}
-              loadingProducts={loadingProducts}
-              selectedCategory={activeCategory}
-              selectedTypeId={activeTypeId}
-              selectedSubMenuId={activeSubMenuId}
-              onSelectCategory={handleSelectCategory}
-              searchQuery={urlSearch}
-              onSearchChange={handleSearchChange}
-              onResetFilters={handleResetFilters}
-              isSidebarCollapsed={isSidebarCollapsed}
-            />
+            <div ref={catalogRef} tabIndex={-1} className="scroll-mt-20 sm:scroll-mt-28">
+              <ProductCatalog
+                products={products}
+                loadingProducts={loadingProducts}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                productTotal={productTotal}
+                onPageChange={handlePageChange}
+                onSelectCategory={handleSelectCategory}
+                searchQuery={urlSearch}
+                onSearchChange={handleSearchChange}
+                onResetFilters={handleResetFilters}
+                isSidebarCollapsed={isSidebarCollapsed}
+              />
+            </div>
           </div>
         </div>
       </div>

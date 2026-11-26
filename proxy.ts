@@ -9,8 +9,17 @@ import { matchRateLimitPolicy } from '@/lib/rate-limit-config';
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
+  // Slip images are returned by the authenticated order API.
+  const decodedPath = pathname.includes('%') ? decodeSlipPath(pathname) : pathname;
+  if (/^\/uploads\/slips(?:\/|$)/i.test(decodedPath)) {
+    return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
+
   // 0. ข้าม Next.js internals ทั้งหมด (_next/hmr, _next/static, _next/image, ฯลฯ)
   if (pathname.startsWith('/_next')) {
+    return NextResponse.next();
+  }
+  if (/\.(?:svg|png|jpg|jpeg|gif|webp|ttf|woff|woff2)$/.test(pathname)) {
     return NextResponse.next();
   }
 
@@ -96,9 +105,19 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
+function decodeSlipPath(pathname: string) {
+  try {
+    return decodeURIComponent(pathname).replace(/\\/g, '/');
+  } catch {
+    return pathname;
+  }
+}
+
 // Intercept pages and APIs, excluding static assets
 export const config = {
   matcher: [
+    '/([uU][pP][lL][oO][aA][dD][sS])/:path*',
+    '/(.*%.*)',
     '/((?!_next|favicon.ico|apple-icon.png|icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ttf|woff|woff2)$).*)',
   ],
 };

@@ -3,6 +3,7 @@ import { getDbPool } from '@/lib/db';
 import { getCurrentCustomer, verifyToken, verifyOrderToken, generateOrderToken, CustomerSession } from '@/lib/auth';
 import { sanitizeDocNo, sanitizeString, containsInjectionPatterns, validateOrderPatchPayload } from '@/lib/validation';
 import { resolveProductImageUrl } from '@/lib/image-utils';
+import { readOrderSlip } from '@/lib/order-slip-file';
 
 export async function GET(
   req: NextRequest,
@@ -199,6 +200,41 @@ export async function GET(
         { success: false, message: 'เลขที่คำสั่งซื้อนี้ไม่ใช่ของบัญชีผู้ใช้นี้' },
         { status: 403 }
       );
+    }
+
+    if (searchParams.get('view') === 'slip') {
+      const owner = Boolean(orderCustomerId && [currentCustId, currentCusUser].includes(orderCustomerId));
+      const configuredInternalSecret = process.env.INTERNAL_PRINT_SECRET;
+      const hasInternalAccess =
+        Boolean(configuredInternalSecret && (internalToken === configuredInternalSecret || tokenParam === configuredInternalSecret)) ||
+        Boolean(process.env.JWT_SECRET && verifyOrderToken(cleanDocNo, tokenParam));
+      if (!owner && !hasInternalAccess) {
+        return new NextResponse(null, { status: 403 });
+      }
+
+      const slip = await readOrderSlip(cleanDocNo, header.FILE_NAME_PIC || '', async (filename) => {
+        const matches = await pool.request()
+          .input('docNo', cleanDocNo)
+          .input('filename', filename)
+          .query(`
+            SELECT TOP 1 1 AS conflict
+            FROM Fnt_Header_online
+            WHERE Fn_Doc_No <> @docNo AND (
+              LOWER(RTRIM(LTRIM(FILE_NAME_PIC))) = LOWER(@filename)
+              OR LOWER(RIGHT(REPLACE(RTRIM(FILE_NAME_PIC), CHAR(92), '/'), LEN(@filename) + 1)) = LOWER('/' + @filename)
+            )
+          `);
+        return matches.recordset.length === 0;
+      });
+
+      if (!slip) return new NextResponse(null, { status: 404 });
+      return new NextResponse(new Uint8Array(slip.data), {
+        headers: {
+          'Content-Type': slip.contentType,
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
     }
 
     // ดึงข้อมูลรายการสินค้าจาก Fnt_Detail_online ร่วมกับตาราง Trade เพื่อดึง Sale_Price1

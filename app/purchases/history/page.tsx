@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useMemo, Suspense, useRef } from 'react';
+import { getOrderSlipUrl } from '@/lib/order-slip-url';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import AccountLayout from '@/components/AccountLayout';
@@ -342,15 +343,7 @@ function PurchasesContent() {
                       {order.FILE_NAME_PIC && order.FILE_NAME_PIC.trim() && (
                         <button
                           type="button"
-                          onClick={() => {
-                            const filePic = order.FILE_NAME_PIC?.trim() || '';
-                            const url = filePic.startsWith('http') || filePic.startsWith('/uploads/')
-                              ? filePic
-                              : filePic.includes('/')
-                                ? `/uploads/slips/${filePic}`
-                                : `/uploads/slips/${order.Fn_Doc_No}/${filePic}`;
-                            openSlipPreview(url);
-                          }}
+                          onClick={() => openSlipPreview(getOrderSlipUrl(order.Fn_Doc_No, order.FILE_NAME_PIC))}
                           className="whitespace-nowrap h-[38px] px-3.5 sm:px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold transition-all shadow-xs inline-flex items-center justify-center text-center cursor-pointer"
                         >
                           ดูสลิป
@@ -471,17 +464,7 @@ function PurchasesContent() {
                 alt="สลิปการโอนเงิน"
                 className="max-w-full h-auto rounded-[10px] apple-squircle-sm shadow-xs"
                 onError={(e) => {
-                  const target = e.currentTarget as HTMLImageElement;
-                  if (slipPreview && slipPreview.includes('/uploads/slips/') && !target.dataset.triedFallback) {
-                    target.dataset.triedFallback = 'true';
-                    const parts = slipPreview.split('/uploads/slips/');
-                    if (parts[1] && parts[1].includes('/')) {
-                      const plainName = parts[1].split('/').pop();
-                      target.src = `/uploads/slips/${plainName}`;
-                      return;
-                    }
-                  }
-                  target.alt = 'ไม่สามารถโหลดรูปสลิปได้';
+                  e.currentTarget.alt = 'ไม่สามารถโหลดรูปสลิปได้';
                 }}
               />
             </div>

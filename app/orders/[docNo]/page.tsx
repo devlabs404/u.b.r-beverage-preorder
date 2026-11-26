@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
+import { formatCustomerPhoneAndName } from '@/lib/customer-display';
+import { getOrderSlipUrl } from '@/lib/order-slip-url';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useBreadcrumb } from '@/context/BreadcrumbContext';
@@ -84,48 +86,6 @@ function formatOrderDate(dateVal?: string) {
   return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
 }
 
-function formatCustomerPhoneAndName(name: string, tel: string) {
-  const trimmedName = (name || '').trim();
-  const rawTel = (tel || '').trim();
-  const digitsOnly = rawTel.replace(/[^0-9]/g, '');
-
-  if (digitsOnly.startsWith('0') && digitsOnly.length === 10) {
-    const formattedTel = `${digitsOnly.slice(0, 3)} ${digitsOnly.slice(3, 6)} ${digitsOnly.slice(6)}`;
-    return {
-      displayName: trimmedName || 'ผู้สั่งซื้อ',
-      formattedTel,
-    };
-  }
-
-  if (!digitsOnly.startsWith('0') && digitsOnly.length === 9) {
-    const withZero = `0${digitsOnly}`;
-    const formattedTel = `${withZero.slice(0, 3)} ${withZero.slice(3, 6)} ${withZero.slice(6)}`;
-    return {
-      displayName: trimmedName || 'ผู้สั่งซื้อ',
-      formattedTel,
-    };
-  }
-
-  if (digitsOnly.startsWith('0') && digitsOnly.length === 9) {
-    const formattedTel = `${digitsOnly.slice(0, 3)} ${digitsOnly.slice(3, 6)} ${digitsOnly.slice(6)}`;
-    return {
-      displayName: trimmedName || 'ผู้สั่งซื้อ',
-      formattedTel,
-    };
-  }
-
-  if (rawTel) {
-    return {
-      displayName: trimmedName || 'ผู้สั่งซื้อ',
-      formattedTel: rawTel,
-    };
-  }
-
-  return {
-    displayName: trimmedName || 'ผู้สั่งซื้อ',
-    formattedTel: '-',
-  };
-}
 
 interface OrderDetailPageProps {
   forcedDocNo?: string | null;
@@ -1056,21 +1016,9 @@ export default function OrderDetailPage({ forcedDocNo }: OrderDetailPageProps = 
             </div>
             <div className="max-h-[70vh] overflow-auto flex items-center justify-center bg-slate-50 p-2 rounded-sm border border-slate-100">
               <img
-                src={
-                  order.FILE_NAME_PIC.startsWith('http') || order.FILE_NAME_PIC.startsWith('/uploads/')
-                    ? order.FILE_NAME_PIC
-                    : order.FILE_NAME_PIC.includes('/')
-                      ? `/uploads/slips/${order.FILE_NAME_PIC}`
-                      : `/uploads/slips/${order.Fn_Doc_No || docNo}/${order.FILE_NAME_PIC}`
-                }
+                src={getOrderSlipUrl(order.Fn_Doc_No || docNo, order.FILE_NAME_PIC)}
                 alt="Payment Slip"
                 className="max-w-full max-h-full object-contain rounded-[10px] apple-squircle-sm"
-                onError={(e) => {
-                  const target = e.currentTarget;
-                  if (!target.src.includes(`/uploads/slips/${order.FILE_NAME_PIC}`)) {
-                    target.src = `/uploads/slips/${order.FILE_NAME_PIC}`;
-                  }
-                }}
               />
             </div>
           </div>

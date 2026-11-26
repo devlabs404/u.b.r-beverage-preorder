@@ -131,7 +131,8 @@ export async function GET(req: NextRequest) {
       ${whereClause}
       ORDER BY 
         CASE WHEN t.Trade_Part_Image IS NOT NULL AND t.Trade_Part_Image <> '' THEN 0 ELSE 1 END,
-        t.Trade_Name ASC
+        t.Trade_Name ASC,
+        t.Trade_Id ASC
       OFFSET @offset ROWS
       FETCH NEXT @limit ROWS ONLY
     `;

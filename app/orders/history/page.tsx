@@ -144,8 +144,7 @@ function OrdersContent({
     const distance = targetLeft - startLeft;
     if (Math.abs(distance) < 1) return;
 
-    const startTime = performance.now();
-    const step = (currentTime: number) => {
+    const step = (currentTime: number, startTime: number) => {
       const elapsed = currentTime - startTime;
       const progress = Math.min(elapsed / duration, 1);
       // Buttery smooth cubic ease out: 1 - (1 - progress)^3
@@ -153,12 +152,12 @@ function OrdersContent({
       container.scrollLeft = startLeft + distance * ease;
 
       if (progress < 1) {
-        scrollAnimIdRef.current = requestAnimationFrame(step);
+        scrollAnimIdRef.current = requestAnimationFrame((time) => step(time, startTime));
       } else {
         scrollAnimIdRef.current = null;
       }
     };
-    scrollAnimIdRef.current = requestAnimationFrame(step);
+    scrollAnimIdRef.current = requestAnimationFrame((time) => step(time, time));
   };
 
   // ซิงค์แท็บเริ่มต้นตาม Query Param ?tab=... (หากไม่มี query param จะตั้งค่าเป็น "ทั้งหมด" เสมอ)

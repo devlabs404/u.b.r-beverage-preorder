@@ -5,6 +5,7 @@ import { getDbPool } from '@/lib/db';
 import { verifySlipFull } from '@/lib/slip-verification';
 import { getCurrentCustomer } from '@/lib/auth';
 import { sanitizeDocNo, sanitizeSafeFilename, sanitizePrice } from '@/lib/validation';
+import { getOrderSlipUrl } from '@/lib/order-slip-url';
 
 export async function POST(req: NextRequest) {
   try {
@@ -232,14 +233,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const publicUrl = orderFolder
-      ? `/uploads/slips/${encodeURIComponent(orderFolder)}/${encodeURIComponent(filename)}`
-      : `/uploads/slips/${encodeURIComponent(filename)}`;
-
     return NextResponse.json({
       success: true,
       filename: dbFilename,
-      url: publicUrl,
+      url: orderFolder ? getOrderSlipUrl(orderFolder) : undefined,
       qrData: verifyResult.qrData,
       slipInfo: verifyResult.slipInfo,
       detectedAmount: verifyResult.detectedAmount,

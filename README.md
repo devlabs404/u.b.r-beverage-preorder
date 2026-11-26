@@ -29,15 +29,17 @@
 
 ## 📦 การติดตั้งและรันในสภาพแวดล้อม Development
 
+แนะนำ Node.js 22 LTS สำหรับการติดตั้งและรันโปรเจกต์
+
 1. **คัดลอกไฟล์ Environment**:
-   ```bash
-   cp .env.example .env.local
+   ```powershell
+   Copy-Item .env.example .env
    ```
-   (กำหนดค่าการเชื่อมต่อฐานข้อมูล MSSQL และพอร์ตใน `.env.local`)
+   (กำหนดค่าการเชื่อมต่อฐานข้อมูล MSSQL และพอร์ตใน `.env` ให้ Next.js และบริการตรวจสลิปใช้ไฟล์เดียวกัน)
 
 2. **ติดตั้ง Dependencies**:
    ```bash
-   npm install
+   npm ci
    ```
 
 3. **ติดตั้ง Python Microservice**:
@@ -49,7 +51,7 @@
 
 4. **รัน Development Server**:
    ```bash
-   # เริ่มระบบเว็บ Next.js (พอร์ต 3000)
+   # เริ่มระบบเว็บ Next.js (ค่าเริ่มต้นใน .env.example คือพอร์ต 3001)
    npm run dev
 
    # เริ่มระบบตรวจสลิป Python (พอร์ต 8000)
@@ -62,7 +64,6 @@
 
 ดูรายละเอียดขั้นตอนการติดตั้ง การตั้งค่า ARR Proxy และคำแนะนำสำหรับผู้ดูแลระบบอย่างละเอียดได้ที่:
 - [IIS_PRODUCTION_GUIDE.md](IIS_PRODUCTION_GUIDE.md)
-- [IIS_PRODUCTION_GUIDE.txt](IIS_PRODUCTION_GUIDE.txt)
 
 ---
 

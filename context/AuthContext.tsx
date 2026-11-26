@@ -47,6 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // 2. Reset scroll and draft flags
       sessionStorage.setItem('ubr_home_scroll_y', '0');
+      sessionStorage.removeItem('ubr_catalog_page');
       sessionStorage.removeItem('ubr_navigating_away');
       sessionStorage.removeItem('ubr_direct_checkout');
       sessionStorage.removeItem('ubr_cart_selected_ids');

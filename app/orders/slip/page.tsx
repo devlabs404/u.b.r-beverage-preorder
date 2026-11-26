@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, Suspense } from 'react';
+import { getOrderSlipUrl } from '@/lib/order-slip-url';
 import { useSearchParams } from 'next/navigation';
 import { WineLoading } from '@/components/WineLoading';
 import { AlertCircle } from 'lucide-react';
@@ -34,7 +35,6 @@ function SlipViewerContent() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [imgSrc, setImgSrc] = useState<string>('');
-  const [hasFallbackError, setHasFallbackError] = useState(false);
 
   useEffect(() => {
     if (!docNo) {
@@ -89,14 +89,7 @@ function SlipViewerContent() {
           }
         }
 
-        // กำหนด path รูปสลิป
-        if (picFile.startsWith('http://') || picFile.startsWith('https://') || picFile.startsWith('/uploads/')) {
-          setImgSrc(picFile);
-        } else if (picFile.includes('/')) {
-          setImgSrc(`/uploads/slips/${picFile}`);
-        } else {
-          setImgSrc(`/uploads/slips/${orderInfo.Fn_Doc_No || docNo}/${picFile}`);
-        }
+        setImgSrc(getOrderSlipUrl(orderInfo.Fn_Doc_No || docNo, picFile, searchParams));
       } catch {
         if (isMounted) {
           setErrorMsg('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
@@ -121,18 +114,7 @@ function SlipViewerContent() {
     }
   }, [order?.Fn_Doc_No]);
 
-  // กำหนด Fallback กรณี path รูปแรกไม่พบ (เช่น เก็บไว้ที่ /uploads/slips/[filename] ตรงๆ)
-  const handleImageError = () => {
-    if (!hasFallbackError && order?.FILE_NAME_PIC) {
-      setHasFallbackError(true);
-      const fallbackUrl = `/uploads/slips/${order.FILE_NAME_PIC.trim()}`;
-      if (imgSrc !== fallbackUrl) {
-        setImgSrc(fallbackUrl);
-        return;
-      }
-    }
-    setErrorMsg('ไม่พบไฟล์รูปภาพสลิปในระบบ');
-  };
+  const handleImageError = () => setErrorMsg('ไม่พบไฟล์รูปภาพสลิปในระบบ');
 
   if (loading) {
     return (

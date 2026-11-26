@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Product } from '@/types/preorder';
-import { Check, ShoppingCart, Truck } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ShoppingCart, Truck } from 'lucide-react';
 import { EmptySearchIllustration } from './EmptySearchIllustration';
 import { EmptyCategoryIllustration } from './EmptyCategoryIllustration';
 import { useCart } from '@/context/CartContext';
@@ -16,9 +16,10 @@ import { formatDepositPrice } from '@/lib/deposit';
 interface ProductCatalogProps {
   products: Product[];
   loadingProducts: boolean;
-  selectedCategory?: string;
-  selectedTypeId?: string;
-  selectedSubMenuId?: number;
+  currentPage: number;
+  totalPages: number;
+  productTotal: number;
+  onPageChange: (page: number) => void;
   onSelectCategory?: (cat: string) => void;
   searchQuery?: string;
   onSearchChange?: (query: string) => void;
@@ -30,19 +31,18 @@ interface ProductCatalogProps {
 export default function ProductCatalog({
   products,
   loadingProducts,
-  selectedCategory: propSelectedCategory,
-  selectedTypeId,
-  selectedSubMenuId,
+  currentPage,
+  totalPages,
+  productTotal,
+  onPageChange,
   onSelectCategory,
   searchQuery: propSearchQuery,
   onSearchChange,
   onResetFilters,
   isSidebarCollapsed = false,
 }: ProductCatalogProps) {
-  const [internalCategory, setInternalCategory] = useState<string>('all');
   const [internalSearch, setInternalSearch] = useState<string>('');
 
-  const activeCategory = propSelectedCategory ?? internalCategory;
   const activeSearch = propSearchQuery ?? internalSearch;
 
   const handleSearchInputChange = (val: string) => {
@@ -119,42 +119,12 @@ export default function ProductCatalog({
     router.push('/checkout');
   };
 
-  const filteredProducts = products.filter((product) => {
-    const cat = (activeCategory || '').trim().toLowerCase();
-    const isAll = !cat || cat === 'all' || cat === 'ทั้งหมด' || cat === 'pre order' || cat === 'preorder' || cat === 'สินค้าเปิดจอง' || cat === 'สินค้านำเข้า';
-
-    let matchesCategory = isAll || Boolean(selectedTypeId) || Boolean(selectedSubMenuId);
-    if (!matchesCategory) {
-      const isWhisky = cat.includes('วิสกี้') || cat.includes('whisky') || cat.includes('scotch');
-      const isWine = cat.includes('ไวน์') || cat.includes('wine');
-      const isBeer = cat.includes('เบียร์') || cat.includes('beer');
-      const isSake = cat.includes('สาเก') || cat.includes('sake');
-      const isPlum = cat.includes('บ๊วย') || cat.includes('umeshu');
-      const isBrandy = cat.includes('บรั่นดี') || cat.includes('brandy') || cat.includes('cognac');
-      const isSoju = cat.includes('โซจู') || cat.includes('soju');
-
-      matchesCategory =
-        Boolean(product.category && product.category.toLowerCase() === cat) ||
-        Boolean(product.category && product.category.toLowerCase().includes(cat)) ||
-        product.name.toLowerCase().includes(cat) ||
-        Boolean(product.origin && product.origin.toLowerCase().includes(cat)) ||
-        (isWhisky && (product.name.toLowerCase().includes('whisky') || product.name.toLowerCase().includes('scotch') || product.name.toLowerCase().includes('macallan') || Boolean(product.origin && product.origin.toLowerCase().includes('whisky')))) ||
-        (isWine && (product.name.toLowerCase().includes('wine') || Boolean(product.origin && product.origin.toLowerCase().includes('wine')))) ||
-        (isBeer && (product.name.toLowerCase().includes('beer') || Boolean(product.origin && product.origin.toLowerCase().includes('beer')))) ||
-        (isSake && (product.name.toLowerCase().includes('sake') || Boolean(product.category && product.category.toLowerCase().includes('สาเก')))) ||
-        (isPlum && (product.name.toLowerCase().includes('umeshu') || product.name.toLowerCase().includes('plum'))) ||
-        (isBrandy && (product.name.toLowerCase().includes('brandy') || product.name.toLowerCase().includes('cognac'))) ||
-        (isSoju && product.name.toLowerCase().includes('soju'));
-    }
-
-    const matchesSearch =
-      !activeSearch.trim() ||
-      product.name.toLowerCase().includes(activeSearch.toLowerCase()) ||
-      Boolean(product.nameEN && product.nameEN.toLowerCase().includes(activeSearch.toLowerCase())) ||
-      Boolean(product.origin && product.origin.toLowerCase().includes(activeSearch.toLowerCase())) ||
-      product.id.toLowerCase().includes(activeSearch.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  const firstNearbyPage = Math.max(2, Math.min(currentPage - 1, totalPages - 3));
+  const pageNumbers = totalPages <= 5
+    ? Array.from({ length: totalPages }, (_, index) => index + 1)
+    : [1, firstNearbyPage, firstNearbyPage + 1, firstNearbyPage + 2, totalPages];
+  const pageButtonClass = 'inline-flex h-10 min-w-9 items-center justify-center rounded-lg border px-1 text-sm font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020] disabled:opacity-40 sm:min-w-10';
+  const inactivePageClass = 'border-slate-200 bg-white text-slate-700 enabled:hover:border-[#800020] enabled:hover:text-[#800020]';
 
   return (
     <div className="flex-1 flex flex-col space-y-6">
@@ -176,7 +146,7 @@ export default function ProductCatalog({
           </div>
           <div className="text-xs text-slate-500 flex items-center gap-1.5 font-medium sm:ml-auto">
             <span>พบสินค้า</span>
-            <strong className="text-red-600 font-bold text-sm">{filteredProducts.length}</strong>
+            <strong className="text-red-600 font-bold text-sm">{productTotal}</strong>
             <span>รายการ</span>
           </div>
         </div>
@@ -188,7 +158,7 @@ export default function ProductCatalog({
           count={isSidebarCollapsed ? 10 : 8}
           isSidebarCollapsed={isSidebarCollapsed}
         />
-      ) : filteredProducts.length === 0 ? (
+      ) : products.length === 0 ? (
         <div className="flex-1 min-h-[500px] sm:min-h-[580px] lg:min-h-[calc(100vh-260px)] text-center flex flex-col items-center justify-center space-y-4 p-8 sm:p-12 my-auto animate-cart-slide-up">
           <div className="flex items-center justify-center mx-auto">
             {activeSearch ? (
@@ -217,7 +187,6 @@ export default function ProductCatalog({
                 }
                 handleSearchInputChange('');
                 if (onSelectCategory) onSelectCategory('all');
-                setInternalCategory('all');
               }}
               className="inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-[#800020] hover:bg-[#6b001b] active:bg-[#570016] text-white text-xs sm:text-sm font-bold shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
@@ -234,7 +203,7 @@ export default function ProductCatalog({
                 : 'lg:grid-cols-3 xl:grid-cols-4'
             } gap-3.5 sm:gap-4 lg:gap-5`}
           >
-          {filteredProducts.map((product, index) => {
+          {products.map((product, index) => {
             const depositPercent = (product.depositPercent && product.depositPercent > 0)
               ? product.depositPercent
               : 0;
@@ -379,6 +348,50 @@ export default function ProductCatalog({
           })}
           </div>
         </div>
+      )}
+
+      {totalPages > 1 && (
+        <nav aria-label="หน้ารายการสินค้า" className="flex flex-wrap items-center justify-center gap-1 sm:gap-2" aria-busy={loadingProducts}>
+          <button
+            type="button"
+            aria-label="หน้าก่อนหน้า"
+            disabled={loadingProducts || currentPage <= 1}
+            onClick={() => onPageChange(currentPage - 1)}
+            className={`${pageButtonClass} ${inactivePageClass}`}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+            <span className="hidden pr-2 sm:inline">ก่อนหน้า</span>
+          </button>
+          {pageNumbers.map((page, index) => (
+            <React.Fragment key={page}>
+              {index > 0 && page - pageNumbers[index - 1] > 1 && (
+                <span aria-hidden="true" className="text-slate-500">…</span>
+              )}
+              <button
+                type="button"
+                aria-label={`หน้า ${page}`}
+                aria-current={page === currentPage ? 'page' : undefined}
+                disabled={loadingProducts}
+                onClick={() => onPageChange(page)}
+                className={`${pageButtonClass} ${page === currentPage
+                  ? 'border-[#800020] bg-[#800020] text-white'
+                  : inactivePageClass}`}
+              >
+                {page}
+              </button>
+            </React.Fragment>
+          ))}
+          <button
+            type="button"
+            aria-label="หน้าถัดไป"
+            disabled={loadingProducts || currentPage >= totalPages}
+            onClick={() => onPageChange(currentPage + 1)}
+            className={`${pageButtonClass} ${inactivePageClass}`}
+          >
+            <span className="hidden pl-2 sm:inline">ถัดไป</span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </nav>
       )}
 
       {/* Draggable Floating Cart Button (when items in cart) */}
