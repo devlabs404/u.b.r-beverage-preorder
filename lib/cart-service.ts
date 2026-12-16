@@ -1,3 +1,4 @@
+import { visiblePreorderSql, ProductUnavailableError } from './product-visibility';
 import { getDbPool, sql } from '@/lib/db';
 import { resolveProductImageUrl } from '@/lib/image-utils';
 import { calcDeposit } from '@/lib/deposit';
@@ -75,8 +76,9 @@ export async function syncCartToDb(customerId: string, items: CartItemSyncInput[
           RTRIM(LTRIM(Trade_Id)) AS Trade_Id,
           ISNULL(Sale_Price1, 0) AS Sale_Price1,
           ISNULL(Trade_deposit, 0) AS Trade_deposit
-        FROM Trade
-        WHERE Trade_Id IN (${tradeIds.map((_, idx) => `@t${idx}`).join(',')})
+        FROM Trade t
+        WHERE ${visiblePreorderSql}
+          AND t.Trade_Id IN (${tradeIds.map((_, idx) => `@t${idx}`).join(',')})
       `);
       for (const row of tradeResult.recordset || []) {
         tradeMap.set(row.Trade_Id, {
@@ -86,14 +88,16 @@ export async function syncCartToDb(customerId: string, items: CartItemSyncInput[
       }
     }
 
+    const unavailable = items.map(item => item.tradeId.trim()).filter(id => !tradeMap.has(id));
+    if (unavailable.length) throw new ProductUnavailableError(unavailable);
+
     // คำนวณยอดเงินรวมและยอดมัดจำรวม
     let totalAmount = 0;
     let totalDeposit = 0;
     const computedItems = items.map((item) => {
-      const dbInfo = tradeMap.get(item.tradeId.trim());
-      const p = (dbInfo && dbInfo.salePrice > 0) ? dbInfo.salePrice : (Number(item.salePrice) || 0);
+      const { salePrice: price, depositPct } = tradeMap.get(item.tradeId.trim())!;
+      const p = Math.max(0, price);
       const q = Number(item.qty) || 0;
-      const depositPct = dbInfo ? dbInfo.depositPct : null;
       const { depositPrice: unitDep } = calcDeposit(p, depositPct);
       const lineDep = Math.round((unitDep * q) * 100) / 100;
 
@@ -197,8 +201,9 @@ export async function getCartFromDb(customerId: string): Promise<CartDbItem[]> {
       t.Trade_Part_Image,
       RTRIM(LTRIM(ISNULL(t.Trade_TrakDay_Text, ''))) AS Trade_TrakDay_Text
     FROM Fnt_Detail_online d
-    LEFT JOIN Trade t ON RTRIM(LTRIM(d.Trade_Id)) = RTRIM(LTRIM(t.Trade_Id))
-    WHERE d.Branch_Id = @branchId
+    INNER JOIN Trade t ON RTRIM(LTRIM(d.Trade_Id)) = RTRIM(LTRIM(t.Trade_Id))
+    WHERE ${visiblePreorderSql}
+      AND d.Branch_Id = @branchId
       AND RTRIM(LTRIM(d.Fn_Doc_No)) = 'ORDautorun'
       AND RTRIM(LTRIM(d.Customer_Id)) = @customerId
     ORDER BY d.ID_NO ASC

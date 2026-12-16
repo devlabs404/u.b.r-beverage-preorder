@@ -135,10 +135,7 @@ function PreOrderContent() {
   const getApplicableCartItems = (allCartItems: typeof cartItems) => {
     if (selectedTradeIds && selectedTradeIds.length > 0) {
       const idSet = new Set(selectedTradeIds);
-      const filtered = allCartItems.filter((i) => idSet.has(i.tradeId));
-      if (filtered.length > 0) {
-        return filtered;
-      }
+      return allCartItems.filter((i) => idSet.has(i.tradeId));
     }
     return allCartItems;
   };
@@ -171,18 +168,6 @@ function PreOrderContent() {
   const [orderItems, setOrderItems] = useState<PreOrderItem[]>(() => {
     if (!productId && cartItems.length > 0) {
       return mapCartToPreOrderItems(getApplicableCartItems(cartItems));
-    }
-    // Also try reading from localStorage directly if cartItems hasn't hydrated in context yet
-    if (!productId && typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('ubr_cart_items');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return mapCartToPreOrderItems(getApplicableCartItems(parsed));
-          }
-        }
-      } catch { }
     }
     return [];
   });
@@ -597,7 +582,7 @@ function PreOrderContent() {
 
   // Keep synced with cartItems when not ordering a specific single product
   useEffect(() => {
-    if (!productId && cartItems.length > 0) {
+    if (!productId) {
       setOrderItems(mapCartToPreOrderItems(getApplicableCartItems(cartItems)));
     }
   }, [productId, cartItems, itemsParam, selectedTradeIds]);
@@ -785,6 +770,10 @@ function PreOrderContent() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
+        if (res.status === 409 && Array.isArray(data.unavailableIds)) {
+          if (productId) setOrderItems([]);
+          else removeItems(data.unavailableIds);
+        }
         const msg = data.message || 'บันทึกคำสั่งจองไม่สำเร็จ';
         triggerCheckoutError(msg);
         Swal.fire({

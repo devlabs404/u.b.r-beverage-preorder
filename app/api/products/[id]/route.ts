@@ -1,3 +1,4 @@
+import { visiblePreorderSql } from '@/lib/product-visibility';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDbPool } from '@/lib/db';
 import { getCurrentCustomer } from '@/lib/auth';
@@ -55,7 +56,7 @@ export async function GET(
           RTRIM(LTRIM(ISNULL(t.Trade_TrakDay_Text, ''))) AS Trade_TrakDay_Text
         FROM Trade t
         LEFT JOIN Type_SubMenu sm ON t.SubMenu_ID_Ref = sm.SubMenu_ID
-        WHERE t.Trade_Id = @id
+        WHERE t.Trade_Id = @id AND ${visiblePreorderSql}
       `);
 
     if (result.recordset.length === 0) {

@@ -36,10 +36,12 @@ This document provides developer and AI agent instructions, system architecture,
     ```sql
     FROM Trade t
     LEFT JOIN Type_SubMenu sm ON t.SubMenu_ID_Ref = sm.SubMenu_ID
-    WHERE UPPER(RTRIM(LTRIM(ISNULL(t.productType, '')))) = 'PREORDER' OR RTRIM(LTRIM(t.Type_Name)) = 'Pre Order'
+    WHERE (UPPER(RTRIM(LTRIM(ISNULL(t.productType, '')))) = 'PREORDER' OR RTRIM(LTRIM(t.Type_Name)) = 'Pre Order')
+      AND UPPER(LTRIM(RTRIM(ISNULL(t.Trade_Type_Sts, '')))) <> 'S'
+      AND UPPER(LTRIM(RTRIM(ISNULL(t.Trade_Type_Sts_Web, '')))) <> 'S'
     ```
   - **Category Display**: Product category is resolved as `sm.SubMenu_NameTH || t.Type_Name || 'Pre Order'`.
-  - **CRITICAL**: Do **NOT** use or reference `Trade_Type_Sts_Web` (it has been deprecated and completely removed).
+  - **CRITICAL**: Exclude a product when either Trade_Type_Sts or Trade_Type_Sts_Web is S (trim and ignore case) in catalog, counts, detail, cart and checkout. Preserve historical orders.
 - **Price Calculation**:
   - Price is taken strictly from `Sale_Price1`.
   - If `Sale_Price1 <= 0` or null, display price is numeric `฿0` (or `฿0.00`).

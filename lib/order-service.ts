@@ -1,3 +1,4 @@
+import { visiblePreorderSql, ProductUnavailableError } from './product-visibility';
 import { getDbPool, sql } from '@/lib/db';
 import { calcDeposit } from '@/lib/deposit';
 
@@ -76,7 +77,6 @@ export async function createPreOrder(params: CreateOrderParams) {
 
   try {
     const branchId = process.env.NEXT_PUBLIC_BRANCH_ID || process.env.BRANCH_ID || '001';
-    const docNo = await generateNextDocNo(transaction, branchId);
     const now = new Date();
 
     // ดึงราคาและ % มัดจำจริงจากตาราง Trade เพื่อความถูกต้องและความปลอดภัย
@@ -90,8 +90,9 @@ export async function createPreOrder(params: CreateOrderParams) {
           RTRIM(LTRIM(Trade_Id)) AS Trade_Id,
           ISNULL(Sale_Price1, 0) AS Sale_Price1,
           ISNULL(Trade_deposit, 0) AS Trade_deposit
-        FROM Trade
-        WHERE Trade_Id IN (${tradeIds.map((_, idx) => `@t${idx}`).join(',')})
+        FROM Trade t
+        WHERE ${visiblePreorderSql}
+          AND t.Trade_Id IN (${tradeIds.map((_, idx) => `@t${idx}`).join(',')})
       `);
       for (const row of tradeResult.recordset || []) {
         tradeMap.set(row.Trade_Id, {
@@ -101,15 +102,16 @@ export async function createPreOrder(params: CreateOrderParams) {
       }
     }
 
+    const unavailable = params.items.map(item => item.tradeId.trim()).filter(id => !tradeMap.has(id));
+    if (unavailable.length) throw new ProductUnavailableError(unavailable);
+    const docNo = await generateNextDocNo(transaction, branchId);
+
     // คำนวณยอดเงินรวมและยอดมัดจำรวม
     let totalAmount = 0;
     let totalDeposit = 0;
     const computedItems = params.items.map((item) => {
-      const dbInfo = tradeMap.get(item.tradeId.trim());
-      const salePrice = (dbInfo && dbInfo.salePrice > 0)
-        ? dbInfo.salePrice
-        : (Number(item.salePrice) || 0);
-      const depositPct = dbInfo ? dbInfo.depositPct : null;
+      const { salePrice: price, depositPct } = tradeMap.get(item.tradeId.trim())!;
+      const salePrice = Math.max(0, price);
       const { depositPrice } = calcDeposit(salePrice, depositPct);
       const lineTotal = item.qty * salePrice;
       const lineDeposit = Math.round((depositPrice * item.qty) * 100) / 100;

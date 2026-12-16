@@ -47,23 +47,8 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { customer } = useAuth();
   
-  // 1. Initialize items directly and synchronously from localStorage so there's zero hydration delay or race condition
-  const [items, setItems] = useState<CartItem[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('ubr_cart_items');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed;
-          }
-        }
-      } catch (e) {
-        console.error('Error loading cart from storage on init', e);
-      }
-    }
-    return [];
-  });
+  // Only show items verified by the server on initial load.
+  const [items, setItems] = useState<CartItem[]>([]);
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isAddedModalOpen, setIsAddedModalOpen] = useState(false);
@@ -104,11 +89,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     const doSync = async () => {
       try {
-        await fetch('/api/cart', {
+        const response = await fetch('/api/cart', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ items: currentItems }),
         });
+        if (response.status === 409) {
+          const { unavailableIds } = await response.json();
+          const hidden = new Set<string>(unavailableIds);
+          setItems(prev => prev.filter(item => !hidden.has(item.tradeId.trim())));
+          setIsAddedModalOpen(false);
+          setIsToastOpen(false);
+        }
       } catch (err) {
         console.error('Failed to sync cart to database ORDautorun', err);
       }
@@ -174,6 +166,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   // บันทึกลง localStorage เสมอ และ Sync ไปยังฐานข้อมูล MSSQL เมื่อมีบัญชีล็อกอินและ Sync สำเร็จแล้ว
   useEffect(() => {
+    if (!isServerSyncedRef.current) return;
     try {
       localStorage.setItem('ubr_cart_items', JSON.stringify(items));
     } catch (e) {

@@ -1,3 +1,4 @@
+import { visiblePreorderSql } from '@/lib/product-visibility';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDbPool } from '@/lib/db';
 import { getCurrentCustomer } from '@/lib/auth';
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
     const request = pool.request();
 
     // แสดงเฉพาะสินค้าที่เป็น Pre Order (productType = 'PREORDER') รองรับทั้ง productType และ Type_Name
-    let whereClause = "WHERE (UPPER(RTRIM(LTRIM(ISNULL(t.productType, '')))) = 'PREORDER' OR RTRIM(LTRIM(t.Type_Name)) = 'Pre Order')";
+    let whereClause = `WHERE ${visiblePreorderSql}`;
 
     if (subMenuId && subMenuId > 0) {
       whereClause += " AND (t.SubMenu_ID_Ref = @subMenuId)";

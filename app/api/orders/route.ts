@@ -1,3 +1,4 @@
+import { ProductUnavailableError } from '@/lib/product-visibility';
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentCustomer } from '@/lib/auth';
 import { getDbPool } from '@/lib/db';
@@ -210,6 +211,12 @@ export async function POST(req: NextRequest) {
       data: orderResult,
     });
   } catch (error: any) {
+    if (error instanceof ProductUnavailableError) {
+      return NextResponse.json(
+        { success: false, message: error.message, unavailableIds: error.tradeIds },
+        { status: 409 }
+      );
+    }
     console.error('Create order error:', error);
     return NextResponse.json(
       { success: false, message: 'เกิดข้อผิดพลาดในการสร้างคำสั่งซื้อ: ' + error.message },

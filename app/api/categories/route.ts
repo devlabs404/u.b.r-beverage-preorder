@@ -1,3 +1,4 @@
+import { visiblePreorderSql } from '@/lib/product-visibility';
 import { NextResponse } from 'next/server';
 import { getDbPool } from '@/lib/db';
 
@@ -16,7 +17,7 @@ export async function GET() {
         COUNT(t.Trade_Id) AS Product_Count
       FROM Trade t
       LEFT JOIN Type_SubMenu sm ON t.SubMenu_ID_Ref = sm.SubMenu_ID
-      WHERE (UPPER(RTRIM(LTRIM(ISNULL(t.productType, '')))) = 'PREORDER' OR RTRIM(LTRIM(t.Type_Name)) = 'Pre Order')
+      WHERE ${visiblePreorderSql}
       GROUP BY 
         CASE 
           WHEN sm.SubMenu_NameTH IS NOT NULL AND sm.SubMenu_NameTH <> '' THEN RTRIM(LTRIM(sm.SubMenu_NameTH))

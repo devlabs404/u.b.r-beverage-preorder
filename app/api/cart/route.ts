@@ -1,3 +1,4 @@
+import { ProductUnavailableError } from '@/lib/product-visibility';
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentCustomer } from '@/lib/auth';
 import { getCartFromDb, syncCartToDb, clearCartInDb, CartItemSyncInput } from '@/lib/cart-service';
@@ -67,6 +68,12 @@ export async function POST(req: NextRequest) {
       ...result,
     });
   } catch (error: any) {
+    if (error instanceof ProductUnavailableError) {
+      return NextResponse.json(
+        { success: false, message: error.message, unavailableIds: error.tradeIds },
+        { status: 409 }
+      );
+    }
     console.error('Error syncing cart to DB:', error);
     return NextResponse.json(
       { success: false, message: error.message || 'Failed to sync cart' },

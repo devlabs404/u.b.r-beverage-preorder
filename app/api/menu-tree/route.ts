@@ -1,3 +1,4 @@
+import { visiblePreorderSql } from '@/lib/product-visibility';
 import { NextResponse } from 'next/server';
 import { getDbPool } from '@/lib/db';
 import { MenuTreeItem, MenuSubItem } from '@/types/preorder';
@@ -48,7 +49,7 @@ export async function GET() {
           FROM Trade t
           LEFT JOIN Type_SubMenu sm ON t.SubMenu_ID_Ref = sm.SubMenu_ID
           LEFT JOIN [Type] tp_by_name ON RTRIM(LTRIM(t.Type_Name)) = RTRIM(LTRIM(tp_by_name.Type_Name))
-          WHERE (UPPER(RTRIM(LTRIM(ISNULL(t.productType, '')))) = 'PREORDER' OR RTRIM(LTRIM(t.Type_Name)) = 'Pre Order')
+          WHERE ${visiblePreorderSql}
         )
         SELECT 'TYPE' AS Kind, Resolved_Type_Id AS Item_Id, COUNT(*) AS Product_Count
         FROM PreorderTrades
@@ -65,7 +66,7 @@ export async function GET() {
       pool.request().query(`
         SELECT COUNT(*) AS totalProducts
         FROM Trade t
-        WHERE (UPPER(RTRIM(LTRIM(ISNULL(t.productType, '')))) = 'PREORDER' OR RTRIM(LTRIM(t.Type_Name)) = 'Pre Order')
+        WHERE ${visiblePreorderSql}
       `),
     ]);
 
