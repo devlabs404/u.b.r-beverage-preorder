@@ -1092,6 +1092,18 @@ export default function Navbar() {
                   </div>
                 </button>
 
+
+
+                <a
+                  href="https://ubonrr.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="สั่งสินค้า (เปิดแท็บใหม่)"
+                  className="sm:hidden ml-1 inline-flex min-h-10 items-center whitespace-nowrap rounded-full bg-[#ffb900] px-2 text-xs font-medium text-[#68001a] hover:bg-[#e6a700] active:bg-[#cc9400]"
+                >
+                  สั่งสินค้า
+                </a>
+
                 {/* Desktop Logo (>= sm) - Shifted right */}
                 <Link
                   href="/"
@@ -1138,6 +1150,15 @@ export default function Navbar() {
 
               {/* Right Actions: Mobile has [ 🔍 ] [ 👤 ] [ 🛒 ], Desktop has [ 🛒 ] */}
               <div className="flex items-center gap-1 sm:gap-4 shrink-0">
+                <a
+                  href="https://ubonrr.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="สั่งสินค้า (เปิดแท็บใหม่)"
+                  className="hidden sm:inline-flex min-h-10 items-center whitespace-nowrap rounded-full bg-[#ffb900] px-4 text-sm font-medium text-[#68001a] transition-colors hover:bg-[#e6a700] active:bg-[#cc9400]"
+                >
+                  สั่งสินค้า
+                </a>
                 {/* Mobile Search Trigger Button (Only on mobile < sm) */}
                 <button
                   type="button"
